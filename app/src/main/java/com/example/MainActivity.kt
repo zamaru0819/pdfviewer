@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -266,9 +268,9 @@ fun DashboardScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Import Document")
+                    Icon(Icons.Default.Add, contentDescription = "문서 가져오기")
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import File", fontWeight = FontWeight.Bold)
+                    Text("파일 가져오기", fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -295,49 +297,18 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "DocCopilot",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            letterSpacing = (-0.5).sp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "✦ AI",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
                     Text(
-                        text = "Seamlessly present PPTX, HWP & PDF files",
+                        text = "문서 Copilot",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "PPTX, HWP, PDF 파일을 완벽하게 프레젠테이션해보세요",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        Toast.makeText(
-                            context,
-                            "File compatibility: PowerPoint (pptx/ppt), Hangul Word (hwp/hwpx), and PDFs.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                ) {
-                    Icon(
-                        Icons.Default.Info,
-                        contentDescription = "Info",
-                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -353,19 +324,19 @@ fun DashboardScreen(
                     .padding(2.dp)
             ) {
                 TabButton(
-                    title = "Recent Files",
+                    title = "최근 파일",
                     isSelected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     modifier = Modifier.weight(1f)
                 )
                 TabButton(
-                    title = "Favorites",
+                    title = "즐겨찾기",
                     isSelected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     modifier = Modifier.weight(1f)
                 )
                 TabButton(
-                    title = "Device Files",
+                    title = "기기 파일",
                     isSelected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     modifier = Modifier.weight(1f)
@@ -394,20 +365,20 @@ fun DashboardScreen(
                         ) {
                             Icon(
                                 imageVector = if (selectedTab == 0) Icons.Default.Refresh else Icons.Default.Star,
-                                contentDescription = "Empty list",
+                                contentDescription = "빈 목록",
                                 modifier = Modifier.size(64.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = if (selectedTab == 0) "No Documents Opened" else "No Bookmarks Saved",
+                                text = if (selectedTab == 0) "최근 열린 문서가 없습니다" else "즐겨찾기한 문서가 없습니다",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = if (selectedTab == 0) "Import documents using the FAB or tap a demo deck to start presenting."
-                                else "Mark documents as favorite in the viewer to inspect them here instantly.",
+                                text = if (selectedTab == 0) "우측 하단의 [+] 버튼을 눌러 문서를 가져오거나 기기 탭의 데모 파일을 열어 발표를 시작하세요."
+                                else "문서 뷰어에서 즐겨찾기 아이콘을 누르면 이곳에 바로 추가됩니다.",
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -514,7 +485,7 @@ fun SampleDocumentCard(
                     )
 
                     Text(
-                        text = "Includes ${sampleDoc.pages.size} page previews",
+                        text = "${sampleDoc.pages.size}개의 페이지 미리보기 포함",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
@@ -527,7 +498,7 @@ fun SampleDocumentCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Open Demo",
+                        text = "데모 열기",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = typeAccentColor
@@ -535,7 +506,7 @@ fun SampleDocumentCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         Icons.Default.ArrowBack,
-                        contentDescription = "Open",
+                        contentDescription = "열기",
                         tint = typeAccentColor,
                         modifier = Modifier
                             .size(14.dp)
@@ -640,20 +611,20 @@ fun HistoryRowItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     
-                    if (docItem.summary.isNotEmpty()) {
+                    if (docItem.presenterNotes.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFFAF5FF))
-                                .border(0.5.dp, Color(0xFFE9D5FF), RoundedCornerShape(4.dp))
+                                .background(Color(0xFFE0F2FE))
+                                .border(0.5.dp, Color(0xFFBAE6FD), RoundedCornerShape(4.dp))
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = "✦ Summary Saved",
+                                text = "✓ 메모 저장됨",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7E22CE)
+                                color = Color(0xFF0369A1)
                             )
                         }
                     }
@@ -731,14 +702,14 @@ fun ViewerScreen(
                             .fillMaxHeight()
                             .padding(16.dp)
                     ) {
-                        Box(
+                        ZoomableBox(
+                            key = activePageIndex,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .shadow(4.dp, shape = RoundedCornerShape(16.dp))
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
+                                .background(Color.White)
                         ) {
                             if (document.fileType == "PDF" && activePage.renderedBitmap != null) {
                                 PDFRenderCanvas(bitmap = activePage.renderedBitmap)
@@ -766,15 +737,20 @@ fun ViewerScreen(
                                     .clip(CircleShape)
                                     .background(if (activePageIndex > 0) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                             ) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Prev Slide")
+                                Icon(Icons.Default.ArrowBack, contentDescription = "이전 페이지")
                             }
 
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 shape = RoundedCornerShape(20.dp)
                             ) {
+                                val pageIndicatorText = when (document.fileType) {
+                                    "PPT" -> "슬라이드 ${activePageIndex + 1} / ${document.pages.size}"
+                                    "PDF" -> "PDF 페이지 ${activePageIndex + 1} / ${document.pages.size}"
+                                    else -> "한글 페이지 ${activePageIndex + 1} / ${document.pages.size}"
+                                }
                                 Text(
-                                    text = "Slide ${activePageIndex + 1} of ${document.pages.size}",
+                                    text = pageIndicatorText,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -790,7 +766,7 @@ fun ViewerScreen(
                             ) {
                                 Icon(
                                     Icons.Default.ArrowBack,
-                                    contentDescription = "Next Slide",
+                                    contentDescription = "다음 페이지",
                                     modifier = Modifier.graphicsLayer(rotationZ = 180f)
                                 )
                             }
@@ -828,7 +804,7 @@ fun ViewerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Navigation Thumbnails",
+                                text = "페이지 이동 일람",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -841,13 +817,13 @@ fun ViewerScreen(
                             ) {
                                 Icon(
                                     imageVector = if (showPresenterTools) Icons.Default.Close else Icons.Default.Edit,
-                                    contentDescription = "Presenter Notes",
+                                    contentDescription = "발표자 메모",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (showPresenterTools) "Hide Notes" else "Presenter Tools",
+                                    text = if (showPresenterTools) "메모 숨기기" else "발표자 도구",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -937,12 +913,15 @@ fun ViewerTopAppBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = { viewModel.closeActiveDocument() }) {
                     Icon(Icons.Default.Close, contentDescription = "Back")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
@@ -973,13 +952,16 @@ fun ViewerTopAppBar(
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 240.dp)
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
 
                 IconButton(
                     onClick = {
@@ -1002,17 +984,15 @@ fun ViewerTopAppBar(
                         viewModel.startTimer()
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Present Fullscreen",
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Present", fontWeight = FontWeight.Bold)
-                    }
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Present Fullscreen",
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -1335,80 +1315,75 @@ fun StyledSlideCanvas(
 @Composable
 fun PDFRenderCanvas(bitmap: Bitmap) {
     var scaleFactor by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(androidx.compose.ui.graphics.RectangleShape)
+            .pointerInput(bitmap) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scaleFactor = (scaleFactor * zoom).coerceIn(1f, 5f)
+                    if (scaleFactor > 1f) {
+                        offset += pan
+                    } else {
+                        offset = Offset.Zero
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "PDF Page",
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(8.dp)
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = "PDF Page",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(
-                        scaleX = scaleFactor,
-                        scaleY = scaleFactor
-                    )
-            )
-        }
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scaleFactor,
+                    scaleY = scaleFactor,
+                    translationX = offset.x,
+                    translationY = offset.y
+                )
+        )
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-            modifier = Modifier
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
+        // Floating Zoom indicator and reset trigger
+        if (scaleFactor > 1f) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
             ) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Zoom Out",
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clickable { scaleFactor = maxOf(0.8f, scaleFactor - 0.2f) }
-                )
-                
-                Slider(
-                    value = scaleFactor,
-                    onValueChange = { scaleFactor = it },
-                    valueRange = 0.8f..2.5f,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp)
-                )
-
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Zoom In",
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable { scaleFactor = minOf(2.5f, scaleFactor + 0.2f) }
-                )
-                
-                Spacer(modifier = Modifier.width(8.dp))
-                
-                Text(
-                    text = "${(scaleFactor * 100).toInt()}%",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Button(
+                    onClick = {
+                        scaleFactor = 1f
+                        offset = Offset.Zero
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(32.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Reset Zoom",
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "${(scaleFactor * 100).toInt()}%",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }
@@ -1420,10 +1395,7 @@ fun PresenterCompanionTools(
     document: ParsedDocument,
     activePageIndex: Int
 ) {
-    var activeTab by remember { mutableStateOf(0) } // 0 = Speaker Notes, 1 = AI Summary
     val speakerNote by viewModel.activeSpeakerNote.collectAsStateWithLifecycle()
-    val isSummaryLoading by viewModel.isLoadingSummary.collectAsStateWithLifecycle()
-    val summaryResult by viewModel.documentSummary.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -1431,201 +1403,66 @@ fun PresenterCompanionTools(
             .background(Color.White)
             .border(width = 1.dp, color = Color.LightGray)
     ) {
-        TabRow(selectedTabIndex = activeTab) {
-            Tab(
-                selected = activeTab == 0,
-                onClick = { activeTab = 0 },
-                text = { Text("Speaker Notes") }
-            )
-            Tab(
-                selected = activeTab == 1,
-                onClick = { activeTab = 1 },
-                text = { Text("✦ AI Summary") }
-            )
-        }
-
-        if (activeTab == 0) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Card ${activePageIndex + 1} Prompt Scripts",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.DarkGray
-                        )
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = "Editable",
-                            tint = Color.Gray,
-                            modifier = Modifier.size(14.dp)
-                        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val promptTitle = when (document.fileType) {
+                        "PPT" -> "슬라이드 ${activePageIndex + 1} 발표 스크립트"
+                        "PDF" -> "PDF 페이지 ${activePageIndex + 1} 발표 스크립트"
+                        else -> "한글 페이지 ${activePageIndex + 1} 발표 스크립트"
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedTextField(
-                        value = speakerNote,
-                        onValueChange = { viewModel.updateActiveSpeakerNote(it) },
-                        placeholder = {
-                            Text(
-                                "Type custom presentation script outlines, reminders, or speech structures here. Notes are automatically saved.",
-                                fontSize = 12.sp,
-                                color = Color.Gray
-                            )
-                        },
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                    Text(
+                        text = promptTitle,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.DarkGray
+                    )
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "수정 가능",
+                        tint = Color.Gray,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = "✓ Synced to Room local persistence",
-                    fontSize = 11.sp,
-                    color = Color.LightGray,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                OutlinedTextField(
+                    value = speakerNote,
+                    onValueChange = { viewModel.updateActiveSpeakerNote(it) },
+                    placeholder = {
+                        Text(
+                            "발표용 스크립트, 메모, 할 일 등을 여기에 작성하세요. 작성한 메모는 로컬 DB에 자동으로 실시간 저장됩니다.",
+                            fontSize = 12.sp,
+                            color = Color.Gray
+                        )
+                    },
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    shape = RoundedCornerShape(10.dp)
                 )
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Document Intel Summary",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.DarkGray
-                        )
-                        
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFFAF5FF))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Gemini-3.5-flash",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7E22CE)
-                            )
-                        }
-                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                    if (summaryResult.isEmpty() && !isSummaryLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
-                                .border(
-                                    width = 1.dp,
-                                    color = Color.LightGray,
-                                    shape = RoundedCornerShape(10.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Build,
-                                    contentDescription = "Analysis",
-                                    tint = Color.LightGray
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Ready to generate summaries",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Gray
-                                )
-                                Text(
-                                    text = "Automatically indexes sections, core slides, and speaking notes.",
-                                    fontSize = 10.sp,
-                                    color = Color.LightGray,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    } else if (isSummaryLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text("Analyzing full text slides...", fontSize = 11.sp, color = Color.Gray)
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFAF8FF))
-                                .border(0.5.dp, Color(0xFFE5DEFF), RoundedCornerShape(10.dp))
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = summaryResult,
-                                fontSize = 12.sp,
-                                color = Color(0xFF3B0764),
-                                lineHeight = 18.sp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = { viewModel.generateDocumentSummary() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7E22CE))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "Briefing",
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Analyze with Gemini", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            Text(
+                text = "✓ 로컬 DB에 실시간 안전 저장됨",
+                fontSize = 11.sp,
+                color = Color.LightGray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -1644,18 +1481,18 @@ fun FullscreenCanvas(
             .fillMaxSize()
             .background(Color(0xFF020617))
     ) {
-        Box(
+        ZoomableBox(
+            key = pageIndex,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(48.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White),
-            contentAlignment = Alignment.Center
+                .background(Color.White)
         ) {
             if (document.fileType == "PDF" && activePage.renderedBitmap != null) {
                 Image(
                     bitmap = activePage.renderedBitmap.asImageBitmap(),
-                    contentDescription = "Active Slide",
+                    contentDescription = "활성 슬라이드",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -1680,7 +1517,7 @@ fun FullscreenCanvas(
             ) {
                 Icon(
                     Icons.Default.ArrowBack,
-                    contentDescription = "Prev",
+                    contentDescription = "이전",
                     tint = Color.White.copy(alpha = 0.25f),
                     modifier = Modifier.size(36.dp)
                 )
@@ -1698,7 +1535,7 @@ fun FullscreenCanvas(
             ) {
                 Icon(
                     Icons.Default.ArrowBack,
-                    contentDescription = "Next",
+                    contentDescription = "다음",
                     tint = Color.White.copy(alpha = 0.25f),
                     modifier = Modifier
                         .size(36.dp)
@@ -1732,7 +1569,7 @@ fun FullscreenCanvas(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "TIMER %02d:%02d".format(timerSeconds / 60, timerSeconds % 60),
+                        text = "타이머 %02d:%02d".format(timerSeconds / 60, timerSeconds % 60),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
@@ -1741,7 +1578,7 @@ fun FullscreenCanvas(
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = if (isTimerRunning) Icons.Default.Close else Icons.Default.PlayArrow,
-                        contentDescription = "Toggle Timer",
+                        contentDescription = "타이머 조작",
                         tint = Color.White,
                         modifier = Modifier.size(12.dp)
                     )
@@ -1759,13 +1596,13 @@ fun FullscreenCanvas(
                 ) {
                     Icon(
                         Icons.Default.ExitToApp,
-                        contentDescription = "Exit Presentation",
+                        contentDescription = "발표 종료",
                         tint = Color.White,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Exit Present",
+                        text = "발표 종료",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -2040,6 +1877,84 @@ fun DeviceFileExplorer(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ZoomableBox(
+    key: Any,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    var scaleFactor by remember(key) { mutableStateOf(1f) }
+    var offset by remember(key) { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = modifier
+            .clip(androidx.compose.ui.graphics.RectangleShape)
+            .pointerInput(key) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scaleFactor = (scaleFactor * zoom).coerceIn(1f, 6f)
+                    if (scaleFactor > 1f) {
+                        offset += pan
+                    } else {
+                        offset = Offset.Zero
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scaleFactor,
+                    scaleY = scaleFactor,
+                    translationX = offset.x,
+                    translationY = offset.y
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
+
+        // Reset indicator
+        if (scaleFactor > 1f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            ) {
+                Button(
+                    onClick = {
+                        scaleFactor = 1f
+                        offset = Offset.Zero
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black.copy(alpha = 0.65f),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "원래대로",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${(scaleFactor * 100).toInt()}%",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
