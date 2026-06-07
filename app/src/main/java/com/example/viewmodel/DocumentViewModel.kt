@@ -153,19 +153,24 @@ class DocumentViewModel(private val repository: DocRepository) : ViewModel() {
             _isLoading.value = true
             _errorMessage.value = null
             try {
+                // Securely copy the document to internal storage to prevent permission loss on subsequent boots
+                val localUri = withContext(Dispatchers.IO) {
+                    DocumentParser.copyToInternalStorage(context, uri)
+                }
+
                 val parsed = withContext(Dispatchers.IO) {
-                    DocumentParser.parseDocument(context, uri)
+                    DocumentParser.parseDocument(context, localUri)
                 }
                 
                 // Check if already opened to load existing user edits, presenterNotes, or summary
                 val existingDb = withContext(Dispatchers.IO) {
-                    repository.getByUri(uri.toString())
+                    repository.getByUri(localUri.toString())
                 }
                 
                 // Save/update to Room history database
                 val docRow = DocHistory(
                     id = existingDb?.id ?: 0,
-                    uriString = uri.toString(),
+                    uriString = localUri.toString(),
                     fileName = parsed.fileName,
                     fileSize = parsed.size,
                     fileType = parsed.fileType,
@@ -554,7 +559,11 @@ class DocumentViewModel(private val repository: DocRepository) : ViewModel() {
     val explorerFiles: StateFlow<List<java.io.File>> = _explorerFiles.asStateFlow()
 
     fun initExplorer(context: Context) {
-        val rootDir = context.getExternalFilesDir(null) ?: context.filesDir
+        val rootDir = if (android.os.Environment.getExternalStorageState() == android.os.Environment.MEDIA_MOUNTED) {
+            android.os.Environment.getExternalStorageDirectory()
+        } else {
+            context.getExternalFilesDir(null) ?: context.filesDir
+        }
         setExplorerDir(rootDir)
     }
 
@@ -565,7 +574,10 @@ class DocumentViewModel(private val repository: DocRepository) : ViewModel() {
 
     fun navigateUpExplorer(context: Context) {
         val current = _currentExplorerDir.value ?: return
-        val rootDir = context.getExternalFilesDir(null) ?: context.filesDir
+        val extDir = android.os.Environment.getExternalStorageDirectory()
+        if (current.absolutePath == extDir.absolutePath) {
+            return // prevent climbing above external storage root
+        }
         val parent = current.parentFile
         if (parent != null) {
             setExplorerDir(parent)
@@ -576,7 +588,11 @@ class DocumentViewModel(private val repository: DocRepository) : ViewModel() {
         val current = _currentExplorerDir.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val list = current.listFiles()?.toList() ?: emptyList()
-            val sortedList = list.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+            val filtered = list.filter { file ->
+                file.isDirectory || listOf("pdf", "pptx", "ppt", "hwpx", "hwp", "xlsx", "xls", "docx", "doc")
+                    .contains(file.extension.lowercase())
+            }
+            val sortedList = filtered.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
             _explorerFiles.value = sortedList
         }
     }

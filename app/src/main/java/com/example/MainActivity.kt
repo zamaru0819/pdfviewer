@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
             ViewModelFactory(repository)
         }
 
+        checkAndRequestStoragePermissions()
+
         intent?.let { handleIntent(it, viewModel) }
 
         setContent {
@@ -134,6 +136,74 @@ class MainActivity : ComponentActivity() {
         val uri: Uri? = intent.data
         if ((Intent.ACTION_VIEW == action || Intent.ACTION_EDIT == action) && uri != null) {
             viewModel.loadDocumentFromUri(applicationContext, uri)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val viewModel: DocumentViewModel by viewModels {
+            ViewModelFactory(repository)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            if (android.os.Environment.isExternalStorageManager()) {
+                viewModel.initExplorer(applicationContext)
+            }
+        } else {
+            if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                viewModel.initExplorer(applicationContext)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {
+            val viewModel: DocumentViewModel by viewModels {
+                ViewModelFactory(repository)
+            }
+            viewModel.initExplorer(applicationContext)
+        }
+    }
+
+    private fun checkAndRequestStoragePermissions() {
+        val viewModel: DocumentViewModel by viewModels {
+            ViewModelFactory(repository)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                try {
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = android.net.Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    try {
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                        startActivity(intent)
+                    } catch (ex: Exception) {
+                        ex.printStackTrace()
+                    }
+                }
+            } else {
+                viewModel.initExplorer(applicationContext)
+            }
+        } else {
+            val permissions = arrayOf(
+                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+            val missing = permissions.filter {
+                checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            if (missing.isNotEmpty()) {
+                requestPermissions(missing.toTypedArray(), 1001)
+            } else {
+                viewModel.initExplorer(applicationContext)
+            }
         }
     }
 }
@@ -192,7 +262,11 @@ fun DocumentViewerApp(viewModel: DocumentViewModel) {
                             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                             "application/vnd.ms-powerpoint",
                             "application/x-hwp",
-                            "application/haansofthwp"
+                            "application/haansofthwp",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/msword",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.ms-excel"
                         )
                     )
                 }
@@ -747,6 +821,8 @@ fun ViewerScreen(
                                 val pageIndicatorText = when (document.fileType) {
                                     "PPT" -> "슬라이드 ${activePageIndex + 1} / ${document.pages.size}"
                                     "PDF" -> "PDF 페이지 ${activePageIndex + 1} / ${document.pages.size}"
+                                    "XLS" -> "엑셀 시트 ${activePageIndex + 1} / ${document.pages.size}"
+                                    "DOC" -> "워드 페이지 ${activePageIndex + 1} / ${document.pages.size}"
                                     else -> "한글 페이지 ${activePageIndex + 1} / ${document.pages.size}"
                                 }
                                 Text(
@@ -870,6 +946,8 @@ fun ViewerScreen(
                                             text = when (document.fileType) {
                                                 "PDF" -> "PDF P."
                                                 "PPT" -> "Slide"
+                                                "XLS" -> "XLS S."
+                                                "DOC" -> "Word P."
                                                 else -> "HWP P."
                                             },
                                             fontSize = 7.sp,
@@ -1696,58 +1774,6 @@ fun DeviceFileExplorer(
             }
         }
 
-        // Programmatic File Spawning Helper
-        Card(
-            onClick = {
-                viewModel.generateDemoFiles(context)
-                Toast.makeText(context, "기기 내에 PPTX, HWPX, PDF 가상 실물 파일이 생성되었습니다!", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "스폰",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "기기 내 테스트용 파일 즉시 생성",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "실제 PPTX, HWPX, PDF 파일을 로컬 저장소에 기입합니다. 파일 브라우저에서 탭하여 자유롭게 수정해 보세요.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
         // File Browser Items
         if (files.isEmpty()) {
             Box(
@@ -1757,7 +1783,7 @@ fun DeviceFileExplorer(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "로컬 폴더가 현재 비어 있습니다.\n위 덤프 생성 버튼을 눌러보세요!",
+                    text = "가져온 문서 또는 폴더 내에 문서가 없습니다.",
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1804,13 +1830,15 @@ fun DeviceFileExplorer(
                 items(files) { file ->
                     val isDir = file.isDirectory
                     val extension = file.extension.lowercase()
-                    val isValidFile = isDir || extension in listOf("pdf", "pptx", "ppt", "hwpx", "hwp")
+                    val isValidFile = isDir || extension in listOf("pdf", "pptx", "ppt", "hwpx", "hwp", "xlsx", "xls", "docx", "doc")
 
                     if (isValidFile) {
                         val fileAccentColor = when {
                             isDir -> Color(0xFFF59E0B)
                             extension in listOf("pptx", "ppt") -> Color(0xFFDC2626)
                             extension in listOf("hwp", "hwpx") -> Color(0xFF2563EB)
+                            extension in listOf("xlsx", "xls") -> Color(0xFF107C41)
+                            extension in listOf("docx", "doc") -> Color(0xFF0A66C2)
                             else -> Color(0xFF16A34A)
                         }
 
