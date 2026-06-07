@@ -1,0 +1,8 @@
+{
+  "name": "PPT HWP PDF Viewer",
+  "description": "Seamlessly open, present, and analyze PowerPoint presentations (PPTX), Hangul Word (HWP/HWPX), and PDF files. Includes high-fidelity PDF page rendering, real-time slides XML parsing, presenter notes, live timers, and Gemini-powered smart summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
