@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -36,6 +37,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,6 +104,8 @@ class MainActivity : ComponentActivity() {
             ViewModelFactory(repository)
         }
 
+        intent?.let { handleIntent(it, viewModel) }
+
         setContent {
             MyApplicationTheme {
                 Surface(
@@ -107,6 +115,23 @@ class MainActivity : ComponentActivity() {
                     DocumentViewerApp(viewModel)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val viewModel: DocumentViewModel by viewModels {
+            ViewModelFactory(repository)
+        }
+        handleIntent(intent, viewModel)
+    }
+
+    private fun handleIntent(intent: Intent, viewModel: DocumentViewModel) {
+        val action = intent.action
+        val uri: Uri? = intent.data
+        if ((Intent.ACTION_VIEW == action || Intent.ACTION_EDIT == action) && uri != null) {
+            viewModel.loadDocumentFromUri(applicationContext, uri)
         }
     }
 }
@@ -144,7 +169,17 @@ fun DocumentViewerApp(viewModel: DocumentViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    focusManager.clearFocus()
+                })
+            }
+    ) {
         if (activeDoc == null) {
             DashboardScreen(
                 viewModel = viewModel,
@@ -307,31 +342,7 @@ fun DashboardScreen(
                 }
             }
 
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Demos & Templates",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
 
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(bottom = 20.dp)
-                ) {
-                    val samples = DocumentParser.getPreloadedSampleDocuments()
-                    items(samples) { sampleDoc ->
-                        SampleDocumentCard(
-                            sampleDoc = sampleDoc,
-                            onClicked = {
-                                viewModel.loadDocumentFromUri(context, Uri.parse(sampleDoc.uriString))
-                            }
-                        )
-                    }
-                }
-            }
 
             Row(
                 modifier = Modifier
@@ -678,21 +689,9 @@ fun ViewerScreen(
     val timerSeconds by viewModel.presenterTimerSeconds.collectAsStateWithLifecycle()
     val isTimerRunning by viewModel.isTimerRunning.collectAsStateWithLifecycle()
     val showPresenterTools by viewModel.showPresenterTools.collectAsStateWithLifecycle()
-    var showEditDialog by remember { mutableStateOf(false) }
     
     val activePage = document.pages.getOrNull(activePageIndex)
         ?: DocumentPage(0, "End of Document content", "Done")
-
-    if (showEditDialog) {
-        PageEditDialog(
-            page = activePage,
-            onDismissRequest = { showEditDialog = false },
-            onSave = { newTitle, newContent, newBullets ->
-                viewModel.updateActivePageText(newTitle, newContent, newBullets)
-                showEditDialog = false
-            }
-        )
-    }
  
     if (isFullscreen) {
         FullscreenCanvas(
@@ -710,8 +709,7 @@ fun ViewerScreen(
                     viewModel = viewModel,
                     fileName = document.fileName,
                     fileType = document.fileType,
-                    uriString = document.uriString,
-                    onEditClicked = { showEditDialog = true }
+                    uriString = document.uriString
                 )
             },
             contentWindowInsets = WindowInsets.safeDrawing
@@ -748,7 +746,8 @@ fun ViewerScreen(
                                 StyledSlideCanvas(
                                     activePage = activePage,
                                     fileType = document.fileType,
-                                    totalPageCount = document.pages.size
+                                    totalPageCount = document.pages.size,
+                                    viewModel = viewModel
                                 )
                             }
                         }
@@ -817,12 +816,12 @@ fun ViewerScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(12.dp),
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                    Column(modifier = Modifier.padding(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -830,8 +829,10 @@ fun ViewerScreen(
                         ) {
                             Text(
                                 text = "Navigation Thumbnails",
-                                fontSize = 12.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
@@ -842,33 +843,35 @@ fun ViewerScreen(
                                     imageVector = if (showPresenterTools) Icons.Default.Close else Icons.Default.Edit,
                                     contentDescription = "Presenter Notes",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (showPresenterTools) "Hide Notes" else "Presenter Tools",
-                                    fontSize = 12.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
 
                         LazyRow(
-                            contentPadding = PaddingValues(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             items(document.pages) { pageItem ->
                                 Box(
                                     modifier = Modifier
-                                        .width(72.dp)
-                                        .height(50.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .width(54.dp)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(6.dp))
                                         .border(
-                                            width = if (pageItem.pageIndex == activePageIndex) 2.5.dp else 1.dp,
+                                            width = if (pageItem.pageIndex == activePageIndex) 2.dp else 1.dp,
                                             color = if (pageItem.pageIndex == activePageIndex) MaterialTheme.colorScheme.primary else Color.LightGray,
-                                            shape = RoundedCornerShape(8.dp)
+                                            shape = RoundedCornerShape(6.dp)
                                         )
                                         .background(
                                             if (pageItem.pageIndex == activePageIndex)
@@ -880,9 +883,11 @@ fun ViewerScreen(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
-                                            text = "Card ${pageItem.pageIndex + 1}",
+                                            text = "${pageItem.pageIndex + 1}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             color = if (pageItem.pageIndex == activePageIndex) MaterialTheme.colorScheme.primary else Color.DarkGray
                                         )
                                         Text(
@@ -891,7 +896,9 @@ fun ViewerScreen(
                                                 "PPT" -> "Slide"
                                                 else -> "HWP P."
                                             },
-                                            fontSize = 9.sp,
+                                            fontSize = 7.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             color = Color.LightGray
                                         )
                                     }
@@ -910,8 +917,7 @@ fun ViewerTopAppBar(
     viewModel: DocumentViewModel,
     fileName: String,
     fileType: String,
-    uriString: String,
-    onEditClicked: () -> Unit
+    uriString: String
 ) {
     val history by viewModel.history.collectAsStateWithLifecycle()
     val isFavorite = history.firstOrNull { it.uriString == uriString }?.isFavorite == true
@@ -926,7 +932,7 @@ fun ViewerTopAppBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .statusBarsPadding(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -948,36 +954,32 @@ fun ViewerTopAppBar(
                                         else -> Color(0xFF16A34A)
                                     }
                                 )
-                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = fileType,
-                                fontSize = 10.sp,
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = fileName,
-                            fontSize = 16.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 200.dp)
+                            modifier = Modifier.widthIn(max = 240.dp)
                         )
                     }
                 }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onEditClicked) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        contentDescription = "Edit page text"
-                    )
-                }
 
                 IconButton(
                     onClick = {
@@ -1021,8 +1023,13 @@ fun ViewerTopAppBar(
 fun StyledSlideCanvas(
     activePage: DocumentPage,
     fileType: String,
-    totalPageCount: Int
+    totalPageCount: Int,
+    viewModel: DocumentViewModel
 ) {
+    var localTitle by remember(activePage.pageIndex) { mutableStateOf(activePage.slideVisual?.title ?: activePage.title) }
+    var localContent by remember(activePage.pageIndex) { mutableStateOf(activePage.textContent) }
+    var localBullets by remember(activePage.pageIndex) { mutableStateOf(activePage.bullets) }
+
     if (fileType == "PPT" && activePage.slideVisual != null) {
         val slideThemeColor = Color(android.graphics.Color.parseColor(activePage.slideVisual.themeColorHex))
         
@@ -1058,12 +1065,27 @@ fun StyledSlideCanvas(
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
             ) {
-                Text(
-                    text = activePage.slideVisual.title,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF0F172A),
-                    lineHeight = 32.sp
+                BasicTextField(
+                    value = localTitle,
+                    onValueChange = { newValue ->
+                        localTitle = newValue
+                        viewModel.updateActivePageText(newValue, localContent, localBullets)
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF0F172A),
+                        lineHeight = 32.sp
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (localTitle.isEmpty()) {
+                                Text("Insert Title Here", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.LightGray)
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
                 
                 Box(
@@ -1074,24 +1096,39 @@ fun StyledSlideCanvas(
                         .background(slideThemeColor)
                 )
 
-                if (activePage.slideVisual.bullets.isEmpty()) {
+                if (localBullets.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = activePage.textContent,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                            color = Color.Gray,
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                        BasicTextField(
+                            value = localContent,
+                            onValueChange = { newValue ->
+                                localContent = newValue
+                                viewModel.updateActivePageText(localTitle, newValue, localBullets)
+                            },
+                            textStyle = TextStyle(
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                                color = Color.Gray,
+                                lineHeight = 20.sp
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (localContent.isEmpty()) {
+                                        Text("Double-tap or tap to edit slide content", fontSize = 14.sp, color = Color.LightGray, textAlign = TextAlign.Center)
+                                    }
+                                    innerTextField()
+                                }
+                            }
                         )
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        activePage.slideVisual.bullets.forEach { bullet ->
+                        localBullets.forEachIndexed { i, bullet ->
                             Row(
                                 verticalAlignment = Alignment.Top,
                                 modifier = Modifier.padding(vertical = 2.dp)
@@ -1103,11 +1140,30 @@ fun StyledSlideCanvas(
                                     color = slideThemeColor,
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
-                                Text(
-                                    text = bullet,
-                                    fontSize = 13.sp,
-                                    color = Color(0xFF334155),
-                                    lineHeight = 18.sp
+                                BasicTextField(
+                                    value = bullet,
+                                    onValueChange = { newValue ->
+                                        val newList = localBullets.toMutableList()
+                                        if (i < newList.size) {
+                                            newList[i] = newValue
+                                        }
+                                        localBullets = newList
+                                        viewModel.updateActivePageText(localTitle, localContent, newList)
+                                    },
+                                    textStyle = TextStyle(
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF334155),
+                                        lineHeight = 18.sp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decorationBox = { innerTextField ->
+                                        Box {
+                                            if (bullet.isEmpty()) {
+                                                Text("bullet edit...", fontSize = 13.sp, color = Color.LightGray)
+                                            }
+                                            innerTextField()
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -1163,11 +1219,26 @@ fun StyledSlideCanvas(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                Text(
-                    text = activePage.title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E293B)
+                BasicTextField(
+                    value = localTitle,
+                    onValueChange = { newValue ->
+                        localTitle = newValue
+                        viewModel.updateActivePageText(newValue, localContent, localBullets)
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1E293B)
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (localTitle.isEmpty()) {
+                                Text("Insert HWP Title Here", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
 
                 Box(
@@ -1178,15 +1249,29 @@ fun StyledSlideCanvas(
                         .background(Color.LightGray)
                 )
 
-                Text(
-                    text = activePage.textContent,
-                    fontSize = 13.sp,
-                    color = Color(0xFF334155),
-                    lineHeight = 22.sp,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                BasicTextField(
+                    value = localContent,
+                    onValueChange = { newValue ->
+                        localContent = newValue
+                        viewModel.updateActivePageText(localTitle, newValue, localBullets)
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 13.sp,
+                        color = Color(0xFF334155),
+                        lineHeight = 22.sp
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (localContent.isEmpty()) {
+                                Text("Double-tap or tap to edit document content", fontSize = 13.sp, color = Color.LightGray)
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
 
-                if (activePage.bullets.isNotEmpty() && activePage.bullets.size > 1) {
+                if (localBullets.isNotEmpty() && localBullets.size > 1) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1202,12 +1287,43 @@ fun StyledSlideCanvas(
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF2563EB)
                         )
-                        activePage.bullets.forEachIndexed { i, bullet ->
-                            Text(
-                                text = "${i + 1}. $bullet",
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569)
-                            )
+                        localBullets.forEachIndexed { i, bullet ->
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${i + 1}. ",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2563EB),
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                                BasicTextField(
+                                    value = bullet,
+                                    onValueChange = { newValue ->
+                                        val newList = localBullets.toMutableList()
+                                        if (i < newList.size) {
+                                            newList[i] = newValue
+                                        }
+                                        localBullets = newList
+                                        viewModel.updateActivePageText(localTitle, localContent, newList)
+                                    },
+                                    textStyle = TextStyle(
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF475569)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decorationBox = { innerTextField ->
+                                        Box {
+                                            if (bullet.isEmpty()) {
+                                                Text("bullet edit...", fontSize = 12.sp, color = Color.LightGray)
+                                            }
+                                            innerTextField()
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1547,7 +1663,8 @@ fun FullscreenCanvas(
                 StyledSlideCanvas(
                     activePage = activePage,
                     fileType = document.fileType,
-                    totalPageCount = document.pages.size
+                    totalPageCount = document.pages.size,
+                    viewModel = viewModel
                 )
             }
         }
@@ -1659,92 +1776,7 @@ fun FullscreenCanvas(
     }
 }
 
-@Composable
-fun PageEditDialog(
-    page: DocumentPage,
-    onDismissRequest: () -> Unit,
-    onSave: (String, String, List<String>) -> Unit
-) {
-    var title by remember { mutableStateOf(page.title) }
-    var textContent by remember { mutableStateOf(page.textContent) }
-    var bulletsText by remember { mutableStateOf(page.bullets.joinToString("\n")) }
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            Button(
-                onClick = {
-                    val bulletsList = if (bulletsText.trim().isEmpty()) {
-                        emptyList()
-                    } else {
-                        bulletsText.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
-                    }
-                    onSave(title, textContent, bulletsList)
-                }
-            ) {
-                Text("완료")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text("취소")
-            }
-        },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "슬라이드 텍스트 직접 수정",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("제목 수정") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = bulletsText,
-                    onValueChange = { bulletsText = it },
-                    label = { Text("본문 글머리 목록 수정 (한 줄에 하나씩)") },
-                    placeholder = { Text("보고서 내용을 개별 행으로 입력하세요...") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(130.dp),
-                    maxLines = 10
-                )
-                
-                OutlinedTextField(
-                    value = textContent,
-                    onValueChange = { textContent = it },
-                    label = { Text("전체 원본 텍스트 내용") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(90.dp),
-                    maxLines = 10
-                )
-            }
-        }
-    )
-}
 
 @Composable
 fun DeviceFileExplorer(

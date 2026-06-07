@@ -45,12 +45,31 @@ object DocumentParser {
         var fileName = "Document"
         var fileSize = 0L
 
-        resolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (cursor.moveToFirst()) {
-                if (nameIndex != -1) fileName = cursor.getString(nameIndex)
-                if (sizeIndex != -1) fileSize = cursor.getLong(sizeIndex)
+        if (uri.scheme == "file") {
+            val file = java.io.File(uri.path ?: "")
+            fileName = file.name
+            fileSize = file.length()
+        } else {
+            try {
+                resolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (cursor.moveToFirst()) {
+                        if (nameIndex != -1) {
+                            fileName = cursor.getString(nameIndex) ?: "Document"
+                        }
+                        if (sizeIndex != -1) fileSize = cursor.getLong(sizeIndex)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        if (!fileName.contains(".") && uri.path != null) {
+            val pathName = uri.path?.substringAfterLast('/')
+            if (pathName != null && pathName.contains(".")) {
+                fileName = pathName
             }
         }
 
